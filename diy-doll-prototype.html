@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>灵感娃娃实验室 · DIY 原型</title>
+<style>
+  :root{
+    --bg:#EFEAE3; --card:#F5F1EA; --ink:#3A2A20; --muted:#9A8E80;
+    --line:#E3DCD0; --accent:#C8643C; --dark:#2A2A2A; --chip:#FFFFFF;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; background:#DDD6CC;
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink); display:flex; justify-content:center;
+  }
+  .phone{
+    width:100%; max-width:440px; min-height:100vh; background:var(--bg);
+    display:flex; flex-direction:column; position:relative;
+  }
+  /* 顶栏 */
+  .topbar{display:flex; align-items:center; justify-content:space-between; padding:14px 16px 6px;}
+  .topbar .title{font-size:18px; font-weight:700;}
+  .topbar .corner{width:64px; height:26px; border-radius:13px; background:#D9D2C7;}
+  .subbar{display:flex; align-items:center; gap:14px; padding:0 16px 10px; font-size:13px;}
+  .price{color:var(--accent); font-weight:700; font-size:16px;}
+  .price small{font-weight:500; color:var(--muted); font-size:12px; margin-left:6px;}
+  .spec{color:var(--accent); font-weight:600; margin-left:auto;}
+  /* 预览区 */
+  .stage{position:relative; margin:4px 16px 0; background:var(--card);
+    border-radius:26px; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center;
+    box-shadow:inset 0 2px 14px rgba(120,100,80,.10);}
+  .stage svg{width:88%; height:88%;}
+  .brandmark{position:absolute; left:50%; top:54%; transform:translate(-50%,-50%);
+    font-size:13px; letter-spacing:1px; color:#D8D0C4; font-weight:700; pointer-events:none;}
+  .tools{position:absolute; left:0; right:0; bottom:10px; display:flex; justify-content:center; gap:10px;}
+  .tbtn{width:44px; height:44px; border-radius:50%; background:#fff; border:none; cursor:pointer;
+    box-shadow:0 3px 8px rgba(90,70,50,.12); font-size:18px; display:flex; align-items:center; justify-content:center;}
+  .tbtn:active{transform:scale(.94);}
+  /* 质感开关 */
+  .texrow{display:flex; align-items:center; gap:10px; padding:12px 18px 4px; font-size:13px;}
+  .texrow .hint{color:var(--muted); margin-left:auto; font-size:12px;}
+  .switch{position:relative; width:46px; height:26px; border-radius:13px; background:#CFC6B9; cursor:pointer; transition:.2s;}
+  .switch.on{background:var(--accent);}
+  .switch::after{content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:.2s;}
+  .switch.on::after{left:23px;}
+  /* 分类 tab */
+  .tabs{display:flex; gap:6px; padding:6px 12px 0; overflow-x:auto; scrollbar-width:none;}
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{flex:0 0 auto; padding:8px 14px; font-size:15px; color:var(--muted); cursor:pointer; position:relative; white-space:nowrap;}
+  .tab.active{color:var(--ink); font-weight:700;}
+  .tab.active::after{content:""; position:absolute; left:14px; right:14px; bottom:2px; height:3px; border-radius:2px; background:var(--accent);}
+  /* 调色板 */
+  .palette{display:flex; gap:10px; padding:10px 18px 2px; overflow-x:auto; scrollbar-width:none;}
+  .palette::-webkit-scrollbar{display:none;}
+  .sw{flex:0 0 auto; width:26px; height:26px; border-radius:50%; cursor:pointer; border:2px solid #fff; box-shadow:0 0 0 1px var(--line);}
+  .sw.sel{box-shadow:0 0 0 2px var(--accent);}
+  /* 选项卡片 */
+  .picker{display:flex; gap:12px; padding:10px 16px 18px; overflow-x:auto; scrollbar-width:none;}
+  .picker::-webkit-scrollbar{display:none;}
+  .opt{flex:0 0 auto; width:104px; background:var(--chip); border-radius:16px; padding:8px; cursor:pointer;
+    border:2px solid transparent; transition:.15s; box-shadow:0 2px 6px rgba(90,70,50,.06);}
+  .opt.sel{border-color:var(--accent);}
+  .opt .thumb{width:100%; height:88px; border-radius:11px; background:#F2EDE5; display:flex; align-items:center; justify-content:center; overflow:hidden;}
+  .opt .thumb svg{width:100%; height:100%;}
+  .opt .nm{font-size:13px; font-weight:600; text-align:center; margin-top:6px;}
+  .opt .pr{font-size:11px; color:var(--muted); text-align:center; font-style:italic;}
+  /* 底部 CTA */
+  .cta{display:flex; gap:12px; padding:6px 16px 22px;}
+  .cta button{flex:1; height:50px; border:none; border-radius:25px; font-size:15px; font-weight:700; cursor:pointer; color:#fff; background:var(--dark);}
+  .cta .ghost{background:#fff; color:var(--ink); border:1px solid var(--line);}
+  .toast{position:fixed; left:50%; bottom:30px; transform:translateX(-50%) translateY(20px); background:rgba(40,30,20,.92); color:#fff;
+    padding:10px 18px; border-radius:22px; font-size:14px; opacity:0; transition:.25s; pointer-events:none; z-index:9;}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="topbar">
+    <span style="font-size:20px">‹</span>
+    <span class="title">灵感娃娃实验室</span>
+    <span class="corner"></span>
+  </div>
+  <div class="subbar">
+    <span class="price" id="price">¥168.0 <small>20cm 棉花娃娃</small></span>
+    <span class="spec">建议尺寸：20cm</span>
+  </div>
+
+  <div class="stage">
+    <div class="brandmark">DOLL · LAB</div>
+    <div id="preview"></div>
+    <div class="tools">
+      <button class="tbtn" title="随机" onclick="randomize()">🎲</button>
+      <button class="tbtn" title="重置" onclick="reset()">↺</button>
+      <button class="tbtn" title="保存图片" onclick="savePNG()">💾</button>
+    </div>
+  </div>
+
+  <div class="texrow">
+    <span>真实质感</span>
+    <div class="switch on" id="texSwitch" onclick="toggleTex()"></div>
+    <span class="hint" id="texHint">布料纹理 + 毛绒体积感：开</span>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="palette" id="palette" style="display:none"></div>
+  <div class="picker" id="picker"></div>
+
+  <div class="cta">
+    <button class="ghost" onclick="toast('已收藏这个搭配 ♥')">收藏搭配</button>
+    <button onclick="toast('已加入购物车 · 按所选配件下单')">加入购物车</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   分层模型（从后到前）：
+   后发 → 身体(皮肤) → 下装 → 上衣 → 表情 → 前发 → 配饰
+   每一项都是一组可替换素材，真实成品里把这些矢量占位
+   换成你们的立绘 PNG 即可，结构完全不用动。
+========================================================= */
+const OUT='#3A2A20';      // 描边色
+const HAIRC='#262422';    // 头发色
+function c(cx,cy,r,f){return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}"/>`;}
+function e(cx,cy,rx,ry,f){return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${f}"/>`;}
+
+/* ---------- 皮肤 ---------- */
+const SKINS={
+  yellow:{base:'#F2C49B', shade:'#E0A878', name:'暖黄', pr:'基础'},
+  white :{base:'#FBE2D2', shade:'#EFC8B6', name:'白皙', pr:'基础'},
+  dark  :{base:'#7A5238', shade:'#5E3D28', name:'深棕', pr:'基础'},
+};
+
+/* 身体（含头），plush=是否带毛绒高光阴影 */
+function bodySVG(skin, plush){
+  const {base, shade}=skin;
+  const sh = plush ? `
+    <ellipse cx="160" cy="150" rx="64" ry="40" fill="${shade}" opacity=".35"/>
+    <ellipse cx="160" cy="295" rx="60" ry="46" fill="${shade}" opacity=".30"/>
+    <ellipse cx="138" cy="92"  rx="34" ry="24" fill="#fff" opacity=".28"/>
+    <ellipse cx="150" cy="225" rx="30" ry="22" fill="#fff" opacity=".22"/>` : '';
+  return `
+  <g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+    <ellipse cx="132" cy="338" rx="25" ry="40" fill="${base}"/>
+    <ellipse cx="188" cy="338" rx="25" ry="40" fill="${base}"/>
+    <ellipse cx="92"  cy="252" rx="23" ry="40" fill="${base}"/>
+    <ellipse cx="228" cy="252" rx="23" ry="40" fill="${base}"/>
+    <ellipse cx="160" cy="252" rx="73" ry="84" fill="${base}"/>
+    <circle  cx="160" cy="118" r="80" fill="${base}"/>
+  </g>
+  <g stroke="none">${sh}</g>`;
+}
+
+/* ---------- 发型（back / front 两段） ---------- */
+const HAIRS={
+  none:{name:'光头', pr:'基础', back:()=>'', front:()=>''},
+  afro:{name:'蓬松卷', pr:'+¥12', back:()=>(
+      c(160,80,62,HAIRC)+c(108,96,50,HAIRC)+c(212,96,50,HAIRC)+
+      c(86,146,44,HAIRC)+c(234,146,44,HAIRC)+c(126,58,46,HAIRC)+
+      c(194,58,46,HAIRC)+c(160,118,72,HAIRC)),
+    front:()=>(c(126,70,28,HAIRC)+c(160,62,32,HAIRC)+c(194,70,28,HAIRC))},
+  short:{name:'蓬蓬短', pr:'+¥8', back:()=>'',
+    front:()=>(e(160,78,84,62,HAIRC)+c(108,108,22,HAIRC)+c(212,108,22,HAIRC)+
+      c(132,118,18,HAIRC)+c(188,118,18,HAIRC))},
+  medium:{name:'中长卷', pr:'+¥15',
+    back:()=>(e(96,196,38,96,HAIRC)+e(224,196,38,96,HAIRC)+e(160,120,92,96,HAIRC)),
+    front:()=>(e(160,76,86,58,HAIRC)+c(104,128,24,HAIRC)+c(216,128,24,HAIRC)+
+      c(128,120,18,HAIRC)+c(192,120,18,HAIRC))},
+  twin:{name:'双丸子', pr:'+¥15',
+    back:()=>'', front:()=>(e(160,74,82,56,HAIRC)+
+      c(74,92,30,HAIRC)+c(246,92,30,HAIRC)+
+      `<circle cx="74" cy="92" r="30" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="3"/>`+
+      `<circle cx="246" cy="92" r="30" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="3"/>`+
+      c(132,116,16,HAIRC)+c(188,116,16,HAIRC))},
+};
+
+/* ---------- 表情 ---------- */
+function eye(x,y){return `<circle cx="${x}" cy="${y}" r="7" fill="${OUT}"/><circle cx="${x+2}" cy="${y-2}" r="2.4" fill="#fff"/>`;}
+const FACES={
+  smile:{name:'微笑', pr:'基础', svg:()=> eye(133,120)+eye(187,120)+
+    `<path d="M146,146 Q160,158 174,146" stroke="${OUT}" stroke-width="4" fill="none" stroke-linecap="round"/>`+
+    c(112,140,9,'#F3A38C')+c(208,140,9,'#F3A38C')},
+  happy:{name:'开心', pr:'基础', svg:()=>
+    `<path d="M122,118 Q133,106 144,118" stroke="${OUT}" stroke-width="4" fill="none" stroke-linecap="round"/>`+
+    `<path d="M176,118 Q187,106 198,118" stroke="${OUT}" stroke-width="4" fill="none" stroke-linecap="round"/>`+
+    `<path d="M142,142 Q160,164 178,142 Z" fill="#B5483C"/>`+
+    c(112,138,9,'#F3A38C')+c(208,138,9,'#F3A38C')},
+  pout:{name:'嘟嘴', pr:'基础', svg:()=> eye(133,122)+eye(187,122)+
+    `<path d="M118,104 L142,112" stroke="${OUT}" stroke-width="4" stroke-linecap="round"/>`+
+    `<path d="M202,104 L178,112" stroke="${OUT}" stroke-width="4" stroke-linecap="round"/>`+
+    `<path d="M150,150 Q160,142 170,150" stroke="${OUT}" stroke-width="4" fill="none" stroke-linecap="round"/>`},
+  shy:{name:'害羞', pr:'基础', svg:()=>
+    `<path d="M126,120 Q133,114 140,120" stroke="${OUT}" stroke-width="4" fill="none" stroke-linecap="round"/>`+
+    `<path d="M180,120 Q187,114 194,120" stroke="${OUT}" stroke-width="4" fill="none" stroke-linecap="round"/>`+
+    c(160,146,5,OUT)+
+    e(110,138,12,8,'#F08C7A')+e(210,138,12,8,'#F08C7A')},
+  cry:{name:'委屈', pr:'基础', svg:()=> eye(133,120)+eye(187,120)+
+    `<path d="M146,150 Q160,142 174,150" stroke="${OUT}" stroke-width="4" fill="none" stroke-linecap="round"/>`+
+    `<path d="M133,128 q-3,14 0,22" stroke="#7EC8E3" stroke-width="4" fill="none" stroke-linecap="round"/>`+
+    `<path d="M187,128 q3,14 0,22" stroke="#7EC8E3" stroke-width="4" fill="none" stroke-linecap="round"/>`},
+};
+
+/* ---------- 服饰（分件：上衣 / 下装 / 配饰） ---------- */
+function tex(plush){return plush ? ' filter="url(#fabric)"' : '';}
+function shadeOverlay(plush, body){return plush ? body : '';}
+
+const TOPS={
+  none:{name:'不穿上衣', pr:'—', color:null, svg:()=>''},
+  tee:{name:'小T恤', pr:'+¥20', color:'#7FB0E0', svg:(col,plush)=>
+    `<g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+       <ellipse cx="92" cy="252" rx="24" ry="40" fill="${col}"${tex(plush)}/>
+       <ellipse cx="228" cy="252" rx="24" ry="40" fill="${col}"${tex(plush)}/>
+       <path d="M96,210 Q160,196 224,210 L232,300 Q160,318 88,300 Z" fill="${col}"${tex(plush)}/>
+       <path d="M138,202 Q160,222 182,202" fill="none"/>
+     </g>`+ (plush?`<path d="M96,210 Q160,196 224,210 L232,300 Q160,318 88,300 Z" fill="#000" opacity=".06"/>`:'')},
+  hoodie:{name:'连帽卫衣', pr:'+¥32', color:'#C98A8A', svg:(col,plush)=>
+    `<g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+       <ellipse cx="92" cy="256" rx="25" ry="42" fill="${col}"${tex(plush)}/>
+       <ellipse cx="228" cy="256" rx="25" ry="42" fill="${col}"${tex(plush)}/>
+       <path d="M90,206 Q160,190 230,206 L238,304 Q160,322 82,304 Z" fill="${col}"${tex(plush)}/>
+       <path d="M120,200 Q160,236 200,200 Q160,216 120,200 Z" fill="${col}"${tex(plush)}/>
+       <line x1="160" y1="216" x2="160" y2="252" />
+     </g>`},
+  ethnic:{name:'民族风·分件', pr:'+¥45', color:'#3E6B57', svg:(col,plush)=>
+    `<g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+       <ellipse cx="92" cy="252" rx="24" ry="40" fill="${col}"${tex(plush)}/>
+       <ellipse cx="228" cy="252" rx="24" ry="40" fill="${col}"${tex(plush)}/>
+       <path d="M96,208 Q160,194 224,208 L230,300 Q160,318 90,300 Z" fill="${col}"${tex(plush)}/>
+       <rect x="100" y="206" width="120" height="100" fill="url(#ethnicPat)" opacity=".9" stroke="none"/>
+       <path d="M150,202 L150,306 M170,202 L170,306" stroke="#E9C46A" stroke-width="3"/>
+     </g>`},
+};
+
+const BOTTOMS={
+  none:{name:'不穿下装', pr:'—', color:null, svg:()=>''},
+  pants:{name:'小短裤', pr:'+¥16', color:'#5B6B8C', svg:(col,plush)=>
+    `<g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+       <path d="M96,292 Q160,280 224,292 L222,330 Q190,336 188,330 L184,300 Q160,308 136,300 L132,330 Q130,336 98,330 Z" fill="${col}"${tex(plush)}/>
+     </g>`},
+  skirt:{name:'蓬蓬裙', pr:'+¥22', color:'#D98AAE', svg:(col,plush)=>
+    `<g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+       <path d="M104,288 Q160,278 216,288 Q236,344 160,352 Q84,344 104,288 Z" fill="${col}"${tex(plush)}/>
+     </g>`+(plush?`<path d="M104,288 Q160,278 216,288 Q236,344 160,352 Q84,344 104,288 Z" fill="#fff" opacity=".10"/>`:'')},
+  jeans:{name:'长裤', pr:'+¥20', color:'#46506B', svg:(col,plush)=>
+    `<g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+       <ellipse cx="132" cy="338" rx="26" ry="41" fill="${col}"${tex(plush)}/>
+       <ellipse cx="188" cy="338" rx="26" ry="41" fill="${col}"${tex(plush)}/>
+       <path d="M96,290 Q160,280 224,290 L220,312 Q160,322 100,312 Z" fill="${col}"${tex(plush)}/>
+     </g>`},
+};
+
+const ACCS={
+  none:{name:'无配饰', pr:'—', svg:()=>''},
+  beanie:{name:'毛线帽', pr:'+¥14', svg:(_,plush)=>
+    `<g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+       <path d="M86,86 Q160,8 234,86 Q160,64 86,86 Z" fill="#D98C5F"${tex(plush)}/>
+       <rect x="84" y="80" width="152" height="20" rx="10" fill="#C57A4E"/>
+       <circle cx="160" cy="20" r="12" fill="#E7C9A8"/>
+     </g>`},
+  glasses:{name:'圆眼镜', pr:'+¥10', svg:()=>
+    `<g stroke="${OUT}" stroke-width="4" fill="none">
+       <circle cx="133" cy="120" r="17"/><circle cx="187" cy="120" r="17"/>
+       <line x1="150" y1="120" x2="170" y2="120"/>
+       <line x1="116" y1="116" x2="100" y2="110"/><line x1="204" y1="116" x2="220" y2="110"/>
+     </g>`},
+  scarf:{name:'小围巾', pr:'+¥12', svg:(_,plush)=>
+    `<g stroke="${OUT}" stroke-width="4" stroke-linejoin="round">
+       <path d="M118,188 Q160,206 202,188 Q206,206 200,214 Q160,228 120,214 Q114,206 118,188 Z" fill="#C0533F"${tex(plush)}/>
+       <path d="M150,210 L146,250 Q156,254 162,250 L160,210 Z" fill="#C0533F"${tex(plush)}/>
+     </g>`},
+};
+
+/* ---------- 状态 ---------- */
+const state={skin:'yellow', hair:'afro', face:'happy', top:'tee', bottom:'pants', acc:'none',
+  topCol:'#7FB0E0', bottomCol:'#5B6B8C', texture:true, cat:'skin'};
+
+const PALETTE=['#7FB0E0','#C98A8A','#3E6B57','#D98AAE','#46506B','#E0B65A','#8C6BB1','#EFE7D8','#3A2A20'];
+
+/* defs：织物纹理滤镜 + 民族纹样 + 投影 */
+const DEFS=`<defs>
+  <filter id="fabric" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="turbulence" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .14 0" result="g"/>
+    <feComposite in="g" in2="SourceGraphic" operator="in" result="gc"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gc"/></feMerge>
+  </filter>
+  <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#7a5a3a" flood-opacity=".18"/>
+  </filter>
+  <pattern id="ethnicPat" width="20" height="20" patternUnits="userSpaceOnUse">
+    <rect width="20" height="20" fill="#3E6B57"/>
+    <path d="M10,3 L17,10 L10,17 L3,10 Z" fill="#E9C46A"/>
+    <circle cx="10" cy="10" r="2.4" fill="#C8643C"/>
+  </pattern>
+</defs>`;
+
+/* 合成整只娃娃 */
+function dollSVG(s, vb){
+  const skin=SKINS[s.skin], plush=s.texture;
+  const inner =
+    HAIRS[s.hair].back(skin) +
+    `<g filter="url(#soft)">`+ bodySVG(skin, plush) +`</g>`+
+    BOTTOMS[s.bottom].svg(s.bottomCol||BOTTOMS[s.bottom].color, plush) +
+    TOPS[s.top].svg(s.topCol||TOPS[s.top].color, plush) +
+    FACES[s.face].svg() +
+    HAIRS[s.hair].front(skin) +
+    ACCS[s.acc].svg(null, plush);
+  return `<svg viewBox="${vb||'0 0 320 400'}" xmlns="http://www.w3.org/2000/svg">${DEFS}${inner}</svg>`;
+}
+
+/* 缩略图：聚焦某区域，复用同一坐标系 */
+function thumb(partSvg, vb){return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${DEFS}${partSvg}</svg>`;}
+
+/* ---------- 渲染 ---------- */
+function render(){ document.getElementById('preview').innerHTML = dollSVG(state); }
+
+const CATS=[
+  {id:'skin', name:'皮肤'},{id:'hair', name:'发型'},{id:'face', name:'表情'},
+  {id:'top', name:'上衣'},{id:'bottom', name:'下装'},{id:'acc', name:'配饰'},
+];
+
+function renderTabs(){
+  document.getElementById('tabs').innerHTML = CATS.map(t=>
+    `<div class="tab ${state.cat===t.id?'active':''}" onclick="setCat('${t.id}')">${t.name}</div>`).join('');
+}
+
+function setCat(id){ state.cat=id; renderTabs(); renderPalette(); renderPicker(); }
+
+/* 调色板只在上衣/下装显示 */
+function renderPalette(){
+  const box=document.getElementById('palette');
+  if(state.cat==='top' || state.cat==='bottom'){
+    const cur = state.cat==='top'?state.topCol:state.bottomCol;
+    box.style.display='flex';
+    box.innerHTML = PALETTE.map(col=>
+      `<div class="sw ${cur===col?'sel':''}" style="background:${col}" onclick="pickColor('${col}')"></div>`).join('');
+  } else { box.style.display='none'; }
+}
+function pickColor(col){
+  if(state.cat==='top') state.topCol=col; else state.bottomCol=col;
+  render(); renderPalette(); renderPicker();
+}
+
+function renderPicker(){
+  const cat=state.cat; let items=[], thumbVB, build, selKey;
+  if(cat==='skin'){
+    items=Object.entries(SKINS); selKey=state.skin;
+    document.getElementById('picker').innerHTML=items.map(([k,v])=>
+      `<div class="opt ${selKey===k?'sel':''}" onclick="pick('skin','${k}')">
+         <div class="thumb">${thumb(bodySVG(v,true), '70 38 180 180')}</div>
+         <div class="nm">${v.name}</div><div class="pr">${v.pr}</div></div>`).join('');
+    return;
+  }
+  if(cat==='hair'){
+    const sk=SKINS[state.skin];
+    document.getElementById('picker').innerHTML=Object.entries(HAIRS).map(([k,v])=>
+      `<div class="opt ${state.hair===k?'sel':''}" onclick="pick('hair','${k}')">
+         <div class="thumb">${thumb(v.back(sk)+c(160,118,80,sk.base)+v.front(sk),'56 6 208 208')}</div>
+         <div class="nm">${v.name}</div><div class="pr">${v.pr}</div></div>`).join('');
+    return;
+  }
+  if(cat==='face'){
+    const sk=SKINS[state.skin];
+    document.getElementById('picker').innerHTML=Object.entries(FACES).map(([k,v])=>
+      `<div class="opt ${state.face===k?'sel':''}" onclick="pick('face','${k}')">
+         <div class="thumb">${thumb(c(160,118,80,sk.base)+v.svg(),'80 62 160 130')}</div>
+         <div class="nm">${v.name}</div><div class="pr">${v.pr}</div></div>`).join('');
+    return;
+  }
+  if(cat==='top'){
+    const sk=SKINS[state.skin];
+    document.getElementById('picker').innerHTML=Object.entries(TOPS).map(([k,v])=>{
+      const col = k===state.top ? (state.topCol||v.color) : v.color;
+      const body = `<g>${e(92,252,23,40,sk.base)}${e(228,252,23,40,sk.base)}${e(160,252,73,84,sk.base)}</g>`;
+      return `<div class="opt ${state.top===k?'sel':''}" onclick="pick('top','${k}')">
+         <div class="thumb">${thumb(body+(v.svg(col,true)||''),'60 188 200 170')}</div>
+         <div class="nm">${v.name}</div><div class="pr">${v.pr}</div></div>`;}).join('');
+    return;
+  }
+  if(cat==='bottom'){
+    const sk=SKINS[state.skin];
+    document.getElementById('picker').innerHTML=Object.entries(BOTTOMS).map(([k,v])=>{
+      const col = k===state.bottom ? (state.bottomCol||v.color) : v.color;
+      const body = `<g>${e(132,338,25,40,sk.base)}${e(188,338,25,40,sk.base)}${e(160,252,73,84,sk.base)}</g>`;
+      return `<div class="opt ${state.bottom===k?'sel':''}" onclick="pick('bottom','${k}')">
+         <div class="thumb">${thumb(body+(v.svg(col,true)||''),'70 232 180 158')}</div>
+         <div class="nm">${v.name}</div><div class="pr">${v.pr}</div></div>`;}).join('');
+    return;
+  }
+  if(cat==='acc'){
+    const sk=SKINS[state.skin];
+    document.getElementById('picker').innerHTML=Object.entries(ACCS).map(([k,v])=>
+      `<div class="opt ${state.acc===k?'sel':''}" onclick="pick('acc','${k}')">
+         <div class="thumb">${thumb(c(160,118,80,sk.base)+(v.svg(null,true)||''),'70 0 180 200')}</div>
+         <div class="nm">${v.name}</div><div class="pr">${v.pr}</div></div>`).join('');
+    return;
+  }
+}
+
+function pick(cat,key){ state[cat]=key; render(); renderPicker(); }
+
+/* ---------- 工具按钮 ---------- */
+function toggleTex(){
+  state.texture=!state.texture;
+  document.getElementById('texSwitch').classList.toggle('on', state.texture);
+  document.getElementById('texHint').textContent='布料纹理 + 毛绒体积感：'+(state.texture?'开':'关');
+  render(); renderPicker();
+}
+function rand(o){const k=Object.keys(o); return k[Math.floor(Math.random()*k.length)];}
+function randomize(){
+  state.skin=rand(SKINS); state.hair=rand(HAIRS); state.face=rand(FACES);
+  state.top=rand(TOPS); state.bottom=rand(BOTTOMS); state.acc=rand(ACCS);
+  state.topCol=PALETTE[Math.floor(Math.random()*PALETTE.length)];
+  state.bottomCol=PALETTE[Math.floor(Math.random()*PALETTE.length)];
+  render(); renderPalette(); renderPicker();
+}
+function reset(){
+  Object.assign(state,{skin:'yellow',hair:'afro',face:'happy',top:'tee',bottom:'pants',acc:'none',topCol:'#7FB0E0',bottomCol:'#5B6B8C'});
+  render(); renderPalette(); renderPicker();
+}
+function savePNG(){
+  const svg=dollSVG(state); const blob=new Blob([svg],{type:'image/svg+xml'});
+  const url=URL.createObjectURL(blob); const img=new Image();
+  img.onload=()=>{
+    const cv=document.createElement('canvas'); cv.width=640; cv.height=800;
+    const ctx=cv.getContext('2d'); ctx.fillStyle='#F5F1EA'; ctx.fillRect(0,0,640,800);
+    ctx.drawImage(img,0,0,640,800); URL.revokeObjectURL(url);
+    const a=document.createElement('a'); a.download='我的DIY娃娃.png'; a.href=cv.toDataURL('image/png'); a.click();
+    toast('已保存到下载 📥');
+  };
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+let toastT;
+function toast(msg){const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1600);}
+
+/* 初始化 */
+renderTabs(); renderPalette(); renderPicker(); render();
+</script>
+</body>
+</html>
